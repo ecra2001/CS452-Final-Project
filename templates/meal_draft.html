@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Review meal draft{% endblock %}
+{% block content %}
+<h1>Review meal draft</h1>
+<ul class="cards">
+  {% for meal in meals %}
+  <li>{{ meal.day }} · Dinner · {{ meal.name }} · {{ meal.servings }} servings</li>
+  {% endfor %}
+</ul>
+<form class="bar" method="post" action="{{ url_for('drafts.approve_draft') }}">
+  {% include "csrf_field.html" %}
+  <input type="hidden" name="preview" value="{{ preview_id }}">
+  <button type="submit">Approve and add meals</button>
+  <a href="{{ url_for('planning.planner', week=week) }}">Back to planner</a>
+</form>
+{% endblock %}

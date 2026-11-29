@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Draft unavailable{% endblock %}
+{% block content %}
+<h1>Draft unavailable</h1>
+<p class="error" role="alert">{{ error }}</p>
+<p><a href="{{ url_for('planning.planner', week=week) }}">Back to weekly planner</a></p>
+{% endblock %}

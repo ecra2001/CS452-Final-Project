@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "category_badge.html" import category_badge %}
+{% block title %}{{ recipe.name }}{% endblock %}
+{% block content %}
+<h1>{{ recipe.name }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p>{{ category_badge(recipe.category) }} {{ recipe.prep_time_minutes }} min prep · {{ recipe.servings }} servings{% if recipe.is_favorite %} · Favorite{% endif %}</p>
+{% if recipe.source %}<p>Source: {{ recipe.source }}</p>{% endif %}
+<div class="bar actions">
+  <a class="button" href="{{ url_for('recipe_form', recipe_id=recipe.recipe_id) }}">Edit recipe</a>
+  <form method="post" action="{{ url_for('set_favorite', recipe_id=recipe.recipe_id) }}">
+    {% include "csrf_field.html" %}
+    <button class="secondary" name="favorite" value="{{ 0 if recipe.is_favorite else 1 }}">{{ 'Remove from favorites' if recipe.is_favorite else 'Add to favorites' }}</button>
+  </form>
+  <form method="post" action="{{ url_for('delete_recipe', recipe_id=recipe.recipe_id) }}"
+        onsubmit="return confirm('Delete this recipe?');">
+    {% include "csrf_field.html" %}
+    <button class="danger">Delete recipe</button>
+  </form>
+</div>
+<h2>Ingredients</h2>
+{% if ingredients %}
+<ul>
+  {% for ingredient in ingredients %}
+  <li>{{ ingredient.quantity|int if ingredient.quantity == ingredient.quantity|int else ingredient.quantity }} {{ ingredient.unit }} {{ ingredient.name }}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No ingredients listed.</p>
+{% endif %}
+<h2>Instructions</h2>
+<p class="instructions">{{ recipe.instructions }}</p>
+{% endblock %}

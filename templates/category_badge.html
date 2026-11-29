@@ -1,0 +1,5 @@
+{% macro category_badge(category) -%}
+  {%- if category -%}
+    <span class="category-badge category-{{ category | lower }}">{{ category }}</span>
+  {%- endif -%}
+{%- endmacro %}

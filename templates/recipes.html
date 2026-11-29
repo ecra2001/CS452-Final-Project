@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "category_badge.html" import category_badge %}
+{% block title %}Recipes{% endblock %}
+{% block content %}
+<div class="bar heading">
+  <h1>Recipes</h1>
+  <a class="button" href="{{ url_for('recipe_form') }}">Add recipe</a>
+</div>
+<form class="bar filters" method="get" action="{{ url_for('index') }}">
+  <label class="search">Search by name <input type="search" name="q" value="{{ query }}"></label>
+  <label class="check"><input type="checkbox" name="favorites" value="1" {% if favorites %}checked{% endif %}> Favorites only</label>
+  <button type="submit">Filter</button>
+  {% if query or favorites %}<a href="{{ url_for('index') }}">Clear filters</a>{% endif %}
+</form>
+{% if recipes %}
+<ul class="cards">
+  {% for recipe in recipes %}
+  <li>
+    <h2><a href="{{ url_for('recipe_detail', recipe_id=recipe.recipe_id) }}">{{ recipe.name }}</a></h2>
+    {{ category_badge(recipe.category) }} {{ recipe.prep_time_minutes }} min prep · {{ recipe.servings }} servings
+    {% if recipe.is_favorite %} · Favorite{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% elif query or favorites %}
+<p>No recipes match these filters.</p>
+{% else %}
+<p>Your recipe library is empty.</p>
+{% endif %}
+{% endblock %}

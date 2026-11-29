@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "category_badge.html" import category_badge %}
+{% block title %}Weekly planner{% endblock %}
+{% block content %}
+<h1>Weekly planner</h1>
+{% include "week_picker.html" %}
+<p><a class="button" href="{{ url_for('planning.shopping_list', week=start.isoformat()) }}">View shopping list</a></p>
+{% if ai_enabled %}
+<form method="post" action="{{ url_for('drafts.draft_meals', week=start.isoformat()) }}">
+  {% include "csrf_field.html" %}
+  <button class="secondary" type="submit">Generate AI draft</button>
+  <p>This sends a shortlist of recipe names, ingredients, and serving counts to OpenAI.</p>
+</form>
+{% endif %}
+{% for day, meals in days.items() %}
+<section>
+  <div class="bar heading">
+    <h2>{{ day.strftime('%A, %b %d') }}</h2>
+    <a href="{{ url_for('planning.meal_form', day=day.isoformat()) }}"
+       aria-label="Add meal for {{ day.strftime('%A, %b %d') }}">Add meal</a>
+  </div>
+  {% if meals %}
+  <ul class="cards">
+    {% for meal in meals %}
+    <li class="bar heading">
+      <div>{{ meal.meal_type }} · <a href="{{ url_for('recipe_detail', recipe_id=meal.recipe_id) }}">{{ meal.name }}</a> · {{ meal.servings }} servings {{ category_badge(meal.category) }}</div>
+      <div class="bar">
+        <a href="{{ url_for('planning.meal_form', meal_id=meal.meal_plan_id) }}">Edit meal</a>
+        <form method="post" action="{{ url_for('planning.delete_meal', meal_id=meal.meal_plan_id) }}">
+          {% include "csrf_field.html" %}
+          <button class="danger" type="submit">Remove meal</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>No meals planned.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

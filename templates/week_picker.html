@@ -1,0 +1,10 @@
+<p>{{ start.strftime('%b %d, %Y') }} to {{ end.strftime('%b %d, %Y') }}</p>
+<nav class="bar" aria-label="Week navigation">
+  {% if previous %}<a href="{{ url_for(week_page, week=previous.isoformat()) }}">Previous week</a>{% endif %}
+  <a href="{{ url_for(week_page) }}">This week</a>
+  {% if following %}<a href="{{ url_for(week_page, week=following.isoformat()) }}">Next week</a>{% endif %}
+</nav>
+<form class="bar filters" method="get">
+  <label>Jump to week <input name="week" type="date" value="{{ start.isoformat() }}" required></label>
+  <button type="submit">Go</button>
+</form>

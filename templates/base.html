@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Recipe &amp; Meal Planner</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f7f5ee; color: #223428; font: 1rem/1.55 system-ui, sans-serif; }
+    header { border-bottom: 1px solid #d9ddd1; padding: 1rem max(1rem, calc((100% - 52rem) / 2)); }
+    main { max-width: 54rem; margin: auto; padding: 2rem 1rem 4rem; }
+    h1, h2 { font-family: Georgia, serif; line-height: 1.15; }
+    h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin: .2em 0 .5em; }
+    a { color: #265c40; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+    .heading { justify-content: space-between; }
+    .actions { margin-block: 1.5rem; }
+    .button, button { display: inline-block; padding: .55rem .9rem; border: 1px solid #28543d; border-radius: .35rem; background: #28543d; color: white; font: inherit; cursor: pointer; text-decoration: none; }
+    .secondary { background: transparent; color: #28543d; }
+    .danger { color: #852f29; border-color: #852f29; background: transparent; }
+    label { display: block; }
+    input:not([type=checkbox]), textarea, select { width: 100%; padding: .45rem; border: 1px solid #7c887d; border-radius: .3rem; font: inherit; background: #fffefa; color: inherit; }
+    textarea { resize: vertical; }
+    .search { flex: 1 1 14rem; }
+    .filters { align-items: end; margin-bottom: 1.25rem; }
+    .filters .check { align-self: end; padding-block: .55rem; }
+    .cards { list-style: none; padding: 0; display: grid; gap: .75rem; }
+    .cards li { padding: 1rem; border: 1px solid #d9ddd1; border-radius: .5rem; background: #fffefa; }
+    .cards h2 { margin: 0 0 .25rem; font-size: 1.35rem; }
+    .fields { display: grid; gap: .85rem; }
+    .ingredient-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: .5rem; margin-bottom: .65rem; }
+    .error { border-left: .25rem solid #852f29; padding: .75rem; background: #f8e7e2; color: #722822; }
+    .instructions { white-space: pre-wrap; }
+    @media (max-width: 34rem) { .ingredient-row { grid-template-columns: 1fr 1fr; } }
+    .category-badge { display: inline-block; border-radius: .3rem; padding: .1rem .45rem; font-size: .85rem; font-weight: 700; color: #1d2420; }
+    .category-badge[hidden] { display: none; }
+    .category-poultry { background: #f5d64e; }
+    .category-beef { background: #a92c35; color: #fff; }
+    .category-seafood { background: #b8e3fa; }
+    .category-pork { background: #ee923d; }
+    .category-premium { background: #171717; color: #fff; }
+    .category-breakfast { background: #ffdbb6; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="bar" aria-label="Main navigation">
+      <a href="{{ url_for('index') }}">Recipes</a>
+      <a href="{{ url_for('planning.pantry') }}">Pantry</a>
+      <a href="{{ url_for('planning.planner') }}">Weekly planner</a>
+      <a href="{{ url_for('planning.shopping_list') }}">Shopping list</a>
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

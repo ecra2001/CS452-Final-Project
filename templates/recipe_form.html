@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set heading = 'Edit recipe' if editing else 'Add recipe' %}
+{% block title %}{{ heading }}{% endblock %}
+{% macro ingredient_row(ingredient) %}
+<div class="ingredient-row">
+  <label>Ingredient <input name="ingredient_name" list="ingredient-catalog" value="{{ ingredient.name | default('') }}"></label>
+  <label>Quantity <input name="ingredient_quantity" type="number" min="0" step="any" value="{{ ingredient.quantity | default('') }}"></label>
+  <label>Unit <input name="ingredient_unit" value="{{ ingredient.unit | default('') }}"></label>
+  <button class="secondary" type="button" data-remove>Remove</button>
+</div>
+{% endmacro %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post">
+  {% include "csrf_field.html" %}
+  <div class="fields">
+    <label>Name <input name="name" value="{{ recipe.name | default('') }}" required></label>
+    <label>Category
+      <select name="category" {% if category_required %}required{% endif %}>
+        <option value="">{{ 'Choose a category' if category_required else 'Uncategorized' }}</option>
+        {% for category in categories %}
+        <option value="{{ category }}"{% if recipe.category == category %} selected{% endif %}>{{ category }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Instructions <textarea name="instructions" rows="5" required>{{ recipe.instructions | default('') }}</textarea></label>
+    <label>Prep time (minutes) <input type="number" name="prep_time_minutes" min="0" value="{{ recipe.prep_time_minutes | default(0) }}" required></label>
+    <label>Servings <input type="number" name="servings" min="1" value="{{ recipe.servings | default(1) }}" required></label>
+    <label>Source <input name="source" value="{{ recipe.source or '' }}"></label>
+    <label><input type="checkbox" name="is_favorite" value="1" {% if recipe.is_favorite %}checked{% endif %}> Favorite</label>
+  </div>
+  <h2>Ingredients</h2>
+  <p>Use the listed standard unit for an existing ingredient. For a new ingredient, enter the unit you’ll also use in the pantry.</p>
+  <datalist id="ingredient-catalog">
+    {% for ingredient in catalog %}
+    <option value="{{ ingredient.name }}" data-unit="{{ ingredient.standard_unit }}">{{ ingredient.standard_unit }}</option>
+    {% endfor %}
+  </datalist>
+  <div id="ingredients">
+    {% for ingredient in ingredients %}{{ ingredient_row(ingredient) }}{% else %}{{ ingredient_row({}) }}{% endfor %}
+  </div>
+  <button type="button" class="secondary" id="add-ingredient">Add ingredient</button>
+  <div class="bar actions">
+    <button type="submit">Save recipe</button>
+    <a href="{{ url_for('recipe_detail', recipe_id=recipe.recipe_id) if editing else url_for('index') }}">Cancel</a>
+  </div>
+</form>
+<template id="ingredient-row">{{ ingredient_row({}) }}</template>
+<script>
+  const rows = document.querySelector("#ingredients");
+  const rowTemplate = document.querySelector("#ingredient-row");
+  const catalog = Array.from(document.querySelectorAll("#ingredient-catalog option"));
+
+  document.querySelector("#add-ingredient").addEventListener("click", () => {
+    const row = rowTemplate.content.cloneNode(true);
+    const name = row.querySelector("[name=ingredient_name]");
+    rows.append(row);
+    name.focus();
+  });
+
+  rows.addEventListener("click", event => {
+    if (event.target.matches("[data-remove]")) {
+      event.target.closest(".ingredient-row").remove();
+    }
+  });
+
+  rows.addEventListener("change", event => {
+    if (!event.target.matches("[name=ingredient_name]")) return;
+    const name = event.target.value.trim().toLowerCase();
+    const ingredient = catalog.find(option => option.value.toLowerCase() === name);
+    if (ingredient) {
+      event.target.closest(".ingredient-row").querySelector("[name=ingredient_unit]").value = ingredient.dataset.unit;
+    }
+  });
+</script>
+{% endblock %}

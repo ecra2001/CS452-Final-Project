@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set heading = 'Edit meal' if editing else 'Add meal' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if recipes %}
+<form method="post">
+  {% include "csrf_field.html" %}
+  <div class="fields">
+    <label>Recipe
+      <select id="meal-recipe" name="recipe_id" required>
+        <option value="">Choose a recipe</option>
+        {% for recipe in recipes %}
+        <option value="{{ recipe.recipe_id }}" data-category="{{ recipe.category or '' }}"
+                {% if meal.recipe_id|string == recipe.recipe_id|string %}selected{% endif %}>
+          {{ recipe.name }}{% if recipe.category %} — {{ recipe.category }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
+    <div aria-live="polite"><span id="meal-category" class="category-badge" hidden></span></div>
+    <label>Date <input name="planned_date" type="date" value="{{ meal.planned_date }}" required></label>
+    <label>Meal type
+      <select name="meal_type" required>
+        {% for meal_type in meal_types %}
+        <option {% if meal.meal_type == meal_type %}selected{% endif %}>{{ meal_type }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Servings <input name="servings" type="number" min="1" step="1" value="{{ meal.servings }}" required></label>
+  </div>
+  <div class="bar actions">
+    <button type="submit">Save meal</button>
+    <a href="{{ url_for('planning.planner', week=original_week.isoformat()) }}">Cancel</a>
+  </div>
+</form>
+<script>
+  const mealRecipe = document.querySelector("#meal-recipe");
+  const mealCategory = document.querySelector("#meal-category");
+
+  function showMealCategory() {
+    const category = mealRecipe.selectedOptions[0]?.dataset.category || "";
+    mealCategory.textContent = category;
+    mealCategory.className = category ? "category-badge category-" + category.toLowerCase() : "category-badge";
+    mealCategory.hidden = !category;
+  }
+
+  mealRecipe.addEventListener("change", showMealCategory);
+  showMealCategory();
+</script>
+{% else %}
+<p><a href="{{ url_for('recipe_form') }}">Add a recipe</a> before planning a meal.</p>
+<p><a href="{{ url_for('planning.planner', week=original_week.isoformat()) }}">Back to planner</a></p>
+{% endif %}
+{% endblock %}

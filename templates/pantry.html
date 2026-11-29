@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Pantry{% endblock %}
+{% block content %}
+<h1>Pantry</h1>
+{% if ingredients %}
+<ul class="cards">
+  {% for ingredient in ingredients %}
+  <li>
+    <h2>{{ ingredient.name }}</h2>
+    {% set invalid = error and ingredient.ingredient_id == ingredient_id %}
+    {% if invalid %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form class="bar filters" method="post"
+          action="{{ url_for('planning.update_pantry', ingredient_id=ingredient.ingredient_id) }}">
+      {% include "csrf_field.html" %}
+      <label>On hand ({{ ingredient.standard_unit }})
+        <input name="quantity" type="number" min="0" step="any" required
+               value="{{ submitted if invalid else ingredient.quantity }}">
+      </label>
+      <button type="submit">Save stock</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Add ingredients to a recipe to start tracking pantry stock.</p>
+{% endif %}
+{% endblock %}
