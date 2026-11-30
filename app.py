@@ -22,6 +22,51 @@ def close_db(_error):
         connection.close()
 
 
+def upgrade_database(db):
+    recipe_columns = {column["name"] for column in db.execute("PRAGMA table_info(recipe)")}
+    ingredient_columns = {column["name"] for column in db.execute("PRAGMA table_info(ingredient)")}
+    has_checkoffs = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shopping_checked'"
+    ).fetchone()
+    if not recipe_columns or (has_checkoffs and "category" in recipe_columns
+                              and "standard_unit" not in ingredient_columns):
+        return
+
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        recipe_columns = {column["name"] for column in db.execute("PRAGMA table_info(recipe)")}
+        if "category" not in recipe_columns:
+            db.execute(
+                """ALTER TABLE recipe ADD COLUMN category TEXT
+                   CHECK (category IN ('Poultry', 'Beef', 'Seafood', 'Pork', 'Premium', 'Breakfast'))"""
+            )
+        ingredient_columns = {column["name"] for column in db.execute("PRAGMA table_info(ingredient)")}
+        if "standard_unit" in ingredient_columns:
+            db.execute("ALTER TABLE recipe_ingredient ADD COLUMN unit TEXT COLLATE NOCASE CHECK (length(trim(unit)) > 0)")
+            db.execute(
+                """UPDATE recipe_ingredient SET unit = (
+                       SELECT standard_unit FROM ingredient
+                       WHERE ingredient.ingredient_id = recipe_ingredient.ingredient_id
+                   )"""
+            )
+            db.execute("ALTER TABLE ingredient DROP COLUMN standard_unit")
+            db.execute(
+                """CREATE TABLE shopping_override (
+                       week_start TEXT NOT NULL,
+                       ingredient_id INTEGER NOT NULL REFERENCES ingredient (ingredient_id) ON DELETE CASCADE,
+                       PRIMARY KEY (week_start, ingredient_id)
+                   )"""
+            )
+
+        db.execute(
+            """CREATE TABLE IF NOT EXISTS shopping_checked (
+                   week_start TEXT NOT NULL,
+                   ingredient_id INTEGER NOT NULL REFERENCES ingredient (ingredient_id) ON DELETE CASCADE,
+                   PRIMARY KEY (week_start, ingredient_id)
+               )"""
+        )
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_mapping(
@@ -33,20 +78,9 @@ def create_app(test_config=None):
         app.config.update(test_config)
     app.teardown_appcontext(close_db)
 
-    # Upgrade existing databases in place. Fresh databases get the column from schema.sql.
     if Path(app.config["DATABASE"]).is_file():
         with app.app_context():
-            db = get_db()
-            columns = {column["name"] for column in db.execute("PRAGMA table_info(recipe)")}
-            if columns and "category" not in columns:
-                with db:
-                    db.execute("BEGIN IMMEDIATE")
-                    columns = {column["name"] for column in db.execute("PRAGMA table_info(recipe)")}
-                    if "category" not in columns:
-                        db.execute(
-                            """ALTER TABLE recipe ADD COLUMN category TEXT
-                               CHECK (category IN ('Poultry', 'Beef', 'Seafood', 'Pork', 'Premium', 'Breakfast'))"""
-                        )
+            upgrade_database(get_db())
 
     @app.template_global()
     def csrf_token():

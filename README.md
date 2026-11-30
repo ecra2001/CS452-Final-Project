@@ -9,17 +9,17 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m flask --app app init-db --seed
-python -m flask --app app run
+python -m flask --app app run --port 5001
 ```
 
-Open http://127.0.0.1:5000/ to manage recipes, pantry stock, and weekly meals. The SQLite
+Open http://127.0.0.1:5001/ to manage recipes, pantry stock, and weekly meals. The SQLite
 database is stored at `instance/meal_planner.sqlite`. Omit `--seed` to
 start with an empty database. Initialization refuses to overwrite an existing file.
 
-The sample plan schedules black bean tacos and tomato and black bean soup
-in the week of November 23, 2026. Together they need three onions, and
-the pantry has one. Open **View shopping list** from that week in the planner
-to see two onions to buy. The list uses current pantry quantities.
+Recipe ingredients can include a unit or just a quantity. Mark ingredients
+**On hand** in the pantry. The shopping list excludes those ingredients
+by default. If you need more, use **Add to shopping list** under **On hand**
+for the selected week. The list shows each recipe’s planned amount and unit separately.
 
 See [the project overview](PROJECT_OVERVIEW.md) for the ERD and planned features.
 

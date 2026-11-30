@@ -28,8 +28,10 @@ def recipe_form_data(form, category_required):
     names = form.getlist("ingredient_name")
     units = form.getlist("ingredient_unit")
     quantities = form.getlist("ingredient_quantity")
+    if not units:
+        units = [""] * len(names)
     if not len(names) == len(units) == len(quantities):
-        raise ValueError("Each ingredient row needs a name, unit, and quantity.")
+        raise ValueError("Each ingredient row needs a name and quantity, with an optional unit.")
 
     ingredients = []
     for position, (ingredient, unit, quantity) in enumerate(zip(names, units, quantities), 1):
@@ -40,9 +42,9 @@ def recipe_form_data(form, category_required):
             amount = float(quantity)
         except ValueError:
             amount = 0
-        if not ingredient or not unit or not math.isfinite(amount) or amount <= 0:
-            raise ValueError(f"Ingredient {position} needs a name, a unit, and a positive quantity.")
-        ingredients.append((ingredient, unit, amount))
+        if not ingredient or not math.isfinite(amount) or amount <= 0:
+            raise ValueError(f"Ingredient {position} needs a name and a positive quantity.")
+        ingredients.append((ingredient, unit or None, amount))
 
     fields = (name, instructions, prep_time, servings, form.get("source", "").strip() or None,
               int("is_favorite" in form), category or None)
@@ -73,22 +75,20 @@ def save_recipe(db, recipe_id, fields, ingredients):
         used_ingredients = set()
         for name, unit, quantity in ingredients:
             existing = db.execute(
-                "SELECT ingredient_id, standard_unit FROM ingredient WHERE name = ?", (name,),
+                "SELECT ingredient_id FROM ingredient WHERE name = ?", (name,),
             ).fetchone()
             if existing is None:
                 ingredient_id = db.execute(
-                    "INSERT INTO ingredient (name, standard_unit) VALUES (?, ?)", (name, unit),
+                    "INSERT INTO ingredient (name) VALUES (?)", (name,),
                 ).lastrowid
             else:
                 ingredient_id = existing["ingredient_id"]
-                if unit != existing["standard_unit"]:
-                    raise ValueError(f'{name} uses the standard unit "{existing["standard_unit"]}".')
             if ingredient_id in used_ingredients:
                 raise ValueError(f"Combine the quantities for {name} into one row.")
             used_ingredients.add(ingredient_id)
             db.execute(
-                "INSERT INTO recipe_ingredient (recipe_id, ingredient_id, quantity) VALUES (?, ?, ?)",
-                (recipe_id, ingredient_id, quantity),
+                "INSERT INTO recipe_ingredient (recipe_id, ingredient_id, quantity, unit) VALUES (?, ?, ?, ?)",
+                (recipe_id, ingredient_id, quantity, unit),
             )
     return recipe_id
 
@@ -104,7 +104,7 @@ def register_recipe_routes(app, get_db):
 
     def get_ingredients(recipe_id):
         return get_db().execute(
-            """SELECT i.name, i.standard_unit AS unit, ri.quantity
+            """SELECT i.name, ri.unit, ri.quantity
                FROM recipe_ingredient ri JOIN ingredient i USING (ingredient_id)
                WHERE ri.recipe_id = ? ORDER BY ri.rowid""",
             (recipe_id,),
@@ -153,7 +153,7 @@ def register_recipe_routes(app, get_db):
                 ]
             else:
                 return redirect(url_for("recipe_detail", recipe_id=saved_id), code=303)
-        catalog = get_db().execute("SELECT name, standard_unit FROM ingredient ORDER BY name").fetchall()
+        catalog = get_db().execute("SELECT name FROM ingredient ORDER BY name").fetchall()
         return render_template("recipe_form.html", recipe=recipe, ingredients=ingredients,
                                catalog=catalog, editing=recipe_id is not None, error=error,
                                categories=RECIPE_CATEGORIES, category_required=category_required), 400 if error else 200

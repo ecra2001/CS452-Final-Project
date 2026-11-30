@@ -1,9 +1,8 @@
-import math
 import os
 import sqlite3
 from datetime import date, timedelta
 
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from app import get_db
 
@@ -24,41 +23,46 @@ def week_start(day):
     return day - timedelta(days=day.weekday())
 
 
-@planning.get("/pantry")
-def pantry():
-    return pantry_page()
-
-
-def pantry_page(error=None, ingredient_id=None, submitted=None):
-    ingredients = get_db().execute(
-        """SELECT i.ingredient_id, i.name, i.standard_unit,
-                  COALESCE(p.quantity_on_hand, 0) AS quantity
+def pantry_ingredients(db):
+    return db.execute(
+        """SELECT i.ingredient_id, i.name, COALESCE(p.quantity_on_hand > 0, 0) AS on_hand
            FROM ingredient i LEFT JOIN pantry_inventory p USING (ingredient_id)
+           WHERE EXISTS (
+               SELECT 1 FROM recipe_ingredient ri WHERE ri.ingredient_id = i.ingredient_id
+           )
            ORDER BY i.name COLLATE NOCASE"""
     ).fetchall()
-    return render_template("pantry.html", ingredients=ingredients, error=error,
-                           ingredient_id=ingredient_id, submitted=submitted), 400 if error else 200
 
 
-@planning.post("/pantry/<int:ingredient_id>")
-def update_pantry(ingredient_id):
+@planning.route("/pantry", methods=["GET", "POST"])
+def pantry():
     db = get_db()
-    if db.execute("SELECT 1 FROM ingredient WHERE ingredient_id = ?", (ingredient_id,)).fetchone() is None:
-        abort(404)
-    submitted = request.form.get("quantity", "")
-    try:
-        quantity = float(submitted)
-    except ValueError:
-        quantity = -1
-    if not math.isfinite(quantity) or quantity < 0:
-        return pantry_page("Enter a finite quantity of zero or more.", ingredient_id, submitted)
-    with db:
-        db.execute(
-            """INSERT INTO pantry_inventory (ingredient_id, quantity_on_hand) VALUES (?, ?)
-               ON CONFLICT (ingredient_id) DO UPDATE SET quantity_on_hand = excluded.quantity_on_hand""",
-            (ingredient_id, quantity),
-        )
+    if request.method == "GET":
+        return render_template("pantry.html", ingredients=pantry_ingredients(db))
+
+    original = set(request.form.getlist("original_on_hand"))
+    selected = set(request.form.getlist("on_hand"))
+    changed = original ^ selected
+    if changed:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            for ingredient in pantry_ingredients(db):
+                ingredient_id = ingredient["ingredient_id"]
+                key = str(ingredient_id)
+                if key in changed:
+                    save_pantry_status(db, ingredient_id, key in selected)
+                    if key not in selected:
+                        db.execute("DELETE FROM shopping_checked WHERE ingredient_id = ?", (ingredient_id,))
+    flash("Pantry saved.", "pantry")
     return redirect(url_for(".pantry"), code=303)
+
+
+def save_pantry_status(db, ingredient_id, on_hand):
+    db.execute(
+        """INSERT INTO pantry_inventory (ingredient_id, quantity_on_hand) VALUES (?, ?)
+           ON CONFLICT (ingredient_id) DO UPDATE SET quantity_on_hand = excluded.quantity_on_hand""",
+        (ingredient_id, int(on_hand)),
+    )
 
 
 def selected_week():
@@ -101,31 +105,99 @@ def planner():
 @planning.get("/shopping-list")
 def shopping_list():
     week = selected_week()
-    items = get_db().execute(
+    rows = get_db().execute(
         """WITH weekly_needs AS (
-               SELECT ri.ingredient_id,
+               SELECT ri.ingredient_id, ri.unit, r.recipe_id, r.name AS recipe_name,
+                      MIN(m.planned_date) AS first_date,
                       SUM(ri.quantity * (CAST(m.servings AS REAL) / r.servings)) AS needed
                FROM meal_plan m
                JOIN recipe r USING (recipe_id)
                JOIN recipe_ingredient ri USING (recipe_id)
-               WHERE m.planned_date BETWEEN ? AND ?
-               GROUP BY ri.ingredient_id
-           ), shortages AS (
-               SELECT i.name, i.standard_unit, w.needed,
-                      COALESCE(p.quantity_on_hand, 0) AS on_hand,
-                      w.needed - COALESCE(p.quantity_on_hand, 0) AS to_buy
-               FROM weekly_needs w
-               JOIN ingredient i USING (ingredient_id)
-               LEFT JOIN pantry_inventory p USING (ingredient_id)
+               WHERE m.planned_date BETWEEN :start AND :end
+               GROUP BY ri.ingredient_id, r.recipe_id
            )
-           SELECT name, standard_unit, to_buy
-           FROM shortages
-           -- Ignore floating-point residue when stock and need are effectively equal.
-           WHERE to_buy > 0 AND (on_hand = 0 OR to_buy > needed * 1e-15)
-           ORDER BY name COLLATE NOCASE""",
-        (week["start"].isoformat(), week["end"].isoformat()),
-    ).fetchall()
-    return render_template("shopping_list.html", items=items, week_page=".shopping_list", **week)
+           SELECT i.ingredient_id, i.name, w.unit, w.needed, w.recipe_name,
+                  COALESCE(p.quantity_on_hand > 0, 0) AS on_hand,
+                  o.ingredient_id IS NOT NULL AS added,
+                  c.ingredient_id IS NOT NULL AS checked
+           FROM weekly_needs w
+           JOIN ingredient i USING (ingredient_id)
+           LEFT JOIN pantry_inventory p USING (ingredient_id)
+           LEFT JOIN shopping_override o ON o.ingredient_id = i.ingredient_id
+                                         AND o.week_start = :start
+           LEFT JOIN shopping_checked c ON c.ingredient_id = i.ingredient_id
+                                        AND c.week_start = :start
+           ORDER BY i.name COLLATE NOCASE, w.first_date, w.recipe_name COLLATE NOCASE, w.recipe_id""",
+        {"start": week["start"].isoformat(), "end": week["end"].isoformat()},
+    )
+    items = {}
+    for row in rows:
+        item = items.setdefault(row["ingredient_id"], {
+            "ingredient_id": row["ingredient_id"], "name": row["name"],
+            "on_hand": row["on_hand"], "added": row["added"],
+            "checked": row["checked"], "amounts": [],
+        })
+        item["amounts"].append((row["recipe_name"], row["needed"], row["unit"]))
+    to_buy, in_pantry = [], []
+    for item in items.values():
+        if item["checked"] or (item["on_hand"] and not item["added"]):
+            in_pantry.append(item)
+        else:
+            to_buy.append(item)
+    return render_template("shopping_list.html", to_buy=to_buy, in_pantry=in_pantry,
+                           week_page=".shopping_list", **week)
+
+
+@planning.post("/shopping-list/<int:ingredient_id>")
+def update_shopping_list(ingredient_id):
+    week = selected_week()
+    start = week["start"].isoformat()
+    db = get_db()
+    action = request.form.get("action")
+    with db:
+        if action == "add":
+            db.execute(
+                """INSERT OR IGNORE INTO shopping_override (week_start, ingredient_id)
+                   SELECT :start, ri.ingredient_id
+                   FROM meal_plan m
+                   JOIN recipe_ingredient ri USING (recipe_id)
+                   JOIN pantry_inventory p USING (ingredient_id)
+                   WHERE m.planned_date BETWEEN :start AND :end
+                     AND ri.ingredient_id = :ingredient_id AND p.quantity_on_hand > 0
+                   LIMIT 1""",
+                {"start": start, "end": week["end"].isoformat(), "ingredient_id": ingredient_id},
+            )
+        elif action == "undo":
+            db.execute("DELETE FROM shopping_override WHERE week_start = ? AND ingredient_id = ?",
+                       (start, ingredient_id))
+        elif action == "check":
+            checked = db.execute(
+                """INSERT OR IGNORE INTO shopping_checked (week_start, ingredient_id)
+                   SELECT :start, ri.ingredient_id
+                   FROM meal_plan m
+                   JOIN recipe_ingredient ri USING (recipe_id)
+                   WHERE m.planned_date BETWEEN :start AND :end
+                     AND ri.ingredient_id = :ingredient_id
+                   LIMIT 1""",
+                {"start": start, "end": week["end"].isoformat(), "ingredient_id": ingredient_id},
+            )
+            if checked.rowcount:
+                save_pantry_status(db, ingredient_id, True)
+        elif action == "uncheck":
+            unchecked = db.execute(
+                "DELETE FROM shopping_checked WHERE week_start = ? AND ingredient_id = ?",
+                (start, ingredient_id),
+            )
+            if unchecked.rowcount:
+                db.execute(
+                    """INSERT OR IGNORE INTO shopping_override (week_start, ingredient_id)
+                       SELECT ?, ingredient_id FROM pantry_inventory
+                       WHERE ingredient_id = ? AND quantity_on_hand > 0""",
+                    (start, ingredient_id),
+                )
+        else:
+            abort(400, description="Choose a valid shopping list action.")
+    return redirect(url_for(".shopping_list", week=start), code=303)
 
 
 def get_meal(meal_id):
@@ -146,9 +218,9 @@ def meal_form(meal_id=None):
         abort(400, description="Choose a date in YYYY-MM-DD format.")
 
     db = get_db()
-    recipes = db.execute("SELECT recipe_id, name, category FROM recipe ORDER BY name COLLATE NOCASE").fetchall()
+    recipes = db.execute("SELECT recipe_id, name, category, servings FROM recipe ORDER BY name COLLATE NOCASE").fetchall()
     meal = dict(existing) if existing is not None else {
-        "planned_date": original_day.isoformat(), "meal_type": "Dinner", "servings": 1,
+        "planned_date": original_day.isoformat(), "meal_type": "Dinner",
     }
     error = None
     if request.method == "POST":

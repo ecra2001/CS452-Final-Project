@@ -12,7 +12,7 @@
       <select id="meal-recipe" name="recipe_id" required>
         <option value="">Choose a recipe</option>
         {% for recipe in recipes %}
-        <option value="{{ recipe.recipe_id }}" data-category="{{ recipe.category or '' }}"
+        <option value="{{ recipe.recipe_id }}" data-category="{{ recipe.category or '' }}" data-servings="{{ recipe.servings }}"
                 {% if meal.recipe_id|string == recipe.recipe_id|string %}selected{% endif %}>
           {{ recipe.name }}{% if recipe.category %} — {{ recipe.category }}{% endif %}
         </option>
@@ -28,7 +28,7 @@
         {% endfor %}
       </select>
     </label>
-    <label>Servings <input name="servings" type="number" min="1" step="1" value="{{ meal.servings }}" required></label>
+    <label>Servings <input id="meal-servings" name="servings" type="number" min="1" step="1" value="{{ meal.servings | default('') }}" required></label>
   </div>
   <div class="bar actions">
     <button type="submit">Save meal</button>
@@ -46,7 +46,12 @@
     mealCategory.hidden = !category;
   }
 
-  mealRecipe.addEventListener("change", showMealCategory);
+  mealRecipe.addEventListener("change", () => {
+    showMealCategory();
+    {% if not editing %}
+    document.querySelector("#meal-servings").value = mealRecipe.selectedOptions[0]?.dataset.servings || "";
+    {% endif %}
+  });
   showMealCategory();
 </script>
 {% else %}

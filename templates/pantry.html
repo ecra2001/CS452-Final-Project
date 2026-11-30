@@ -2,25 +2,51 @@
 {% block title %}Pantry{% endblock %}
 {% block content %}
 <h1>Pantry</h1>
+{% for message in get_flashed_messages(category_filter=["pantry"]) %}
+<p role="status">{{ message }}</p>
+{% endfor %}
 {% if ingredients %}
-<ul class="cards">
-  {% for ingredient in ingredients %}
-  <li>
-    <h2>{{ ingredient.name }}</h2>
-    {% set invalid = error and ingredient.ingredient_id == ingredient_id %}
-    {% if invalid %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-    <form class="bar filters" method="post"
-          action="{{ url_for('planning.update_pantry', ingredient_id=ingredient.ingredient_id) }}">
-      {% include "csrf_field.html" %}
-      <label>On hand ({{ ingredient.standard_unit }})
-        <input name="quantity" type="number" min="0" step="any" required
-               value="{{ submitted if invalid else ingredient.quantity }}">
+<form method="post" action="{{ url_for('planning.pantry') }}">
+  {% include "csrf_field.html" %}
+  <div class="bar pantry-tools">
+    <label class="search" for="pantry-search">Search ingredients
+      <input id="pantry-search" type="search" aria-controls="pantry-ingredients">
+    </label>
+    <button type="submit">Save changes</button>
+  </div>
+  <ul id="pantry-ingredients" class="cards pantry-grid">
+    {% for ingredient in ingredients %}
+    <li data-ingredient="{{ ingredient.name }}">
+      {% if ingredient.on_hand %}
+      <input type="hidden" name="original_on_hand" value="{{ ingredient.ingredient_id }}">
+      {% endif %}
+      <label>
+        <input name="on_hand" type="checkbox" value="{{ ingredient.ingredient_id }}"
+               {% if ingredient.on_hand %}checked{% endif %}
+               aria-label="{{ ingredient.name }} on hand">
+        {{ ingredient.name }}
       </label>
-      <button type="submit">Save stock</button>
-    </form>
-  </li>
-  {% endfor %}
-</ul>
+    </li>
+    {% endfor %}
+  </ul>
+  <p id="pantry-no-results" role="status" hidden>No ingredients match your search.</p>
+</form>
+<script>
+  const pantrySearch = document.querySelector("#pantry-search");
+  const pantryItems = document.querySelectorAll("#pantry-ingredients [data-ingredient]");
+  const pantryNoResults = document.querySelector("#pantry-no-results");
+
+  pantrySearch.addEventListener("input", () => {
+    const query = pantrySearch.value.trim().toLowerCase();
+    let hasMatches = false;
+    for (const item of pantryItems) {
+      const matches = item.dataset.ingredient.toLowerCase().includes(query);
+      item.hidden = !matches;
+      hasMatches ||= matches;
+    }
+    pantryNoResults.hidden = hasMatches;
+  });
+</script>
 {% else %}
 <p>Add ingredients to a recipe to start tracking pantry stock.</p>
 {% endif %}

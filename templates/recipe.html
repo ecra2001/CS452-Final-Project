@@ -22,7 +22,7 @@
 {% if ingredients %}
 <ul>
   {% for ingredient in ingredients %}
-  <li>{{ ingredient.quantity|int if ingredient.quantity == ingredient.quantity|int else ingredient.quantity }} {{ ingredient.unit }} {{ ingredient.name }}</li>
+  <li>{{ ingredient.quantity|int if ingredient.quantity == ingredient.quantity|int else ingredient.quantity }} {% if ingredient.unit %}{{ ingredient.unit }} {% endif %}{{ ingredient.name }}</li>
   {% endfor %}
 </ul>
 {% else %}

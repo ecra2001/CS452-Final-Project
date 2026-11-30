@@ -1,19 +1,64 @@
 {% extends "base.html" %}
 {% block title %}Shopping list{% endblock %}
+{% macro shopping_action(item, action, label) %}
+<form method="post" action="{{ url_for('planning.update_shopping_list', ingredient_id=item.ingredient_id, week=start.isoformat()) }}">
+  {% include "csrf_field.html" %}
+  <button class="secondary" type="submit" aria-label="{{ label }}: {{ item.name }}" name="action" value="{{ action }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% macro planned_amounts(item) %}
+<div>Planned:</div>
+<ul class="shopping-amounts" role="list">
+  {% for recipe_name, amount, unit in item.amounts %}
+  {% set quantity = "%.12g"|format(amount) %}
+  {% set unit_label = {'tsp': 'teaspoon', 'tbsp': 'tablespoon'}.get(unit|lower) if unit else none %}
+  <li>{{ recipe_name }} — {{ quantity }}{% if unit_label %} {{ unit_label }}{% if quantity != '1' %}s{% endif %}{% elif unit %} {{ unit }}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}
 {% block content %}
 <h1>Shopping list</h1>
 {% include "week_picker.html" %}
 <p><a href="{{ url_for('planning.planner', week=start.isoformat()) }}">Back to weekly planner</a></p>
-{% if items %}
-<ul class="cards">
-  {% for item in items %}
+<p>Amounts reflect the servings set in the weekly planner.</p>
+<h2>To buy</h2>
+{% if to_buy %}
+<ul class="cards shopping-cards">
+  {% for item in to_buy %}
   <li class="bar heading">
-    <strong>{{ item.name }}</strong>
-    <span>{{ "%.12g"|format(item.to_buy) }} {{ item.standard_unit }} to buy</span>
+    <div>
+      <strong>{{ item.name }}</strong>
+      {{ planned_amounts(item) }}
+    </div>
+    <div class="bar">
+      {{ shopping_action(item, 'check', 'Mark bought') }}
+      {% if item.added %}{{ shopping_action(item, 'undo', 'Undo addition') }}{% endif %}
+    </div>
   </li>
   {% endfor %}
 </ul>
 {% else %}
 <p>Nothing to buy for this week.</p>
+{% endif %}
+{% if in_pantry %}
+<h2>On hand</h2>
+<ul class="cards shopping-cards">
+  {% for item in in_pantry %}
+  <li class="bar heading">
+    <div>
+      <div class="bar">
+        <strong>{{ item.name }}</strong>
+        {% if item.checked %}<span class="shopping-checked">✓ Checked off</span>{% endif %}
+      </div>
+      {{ planned_amounts(item) }}
+    </div>
+    {% if item.checked %}
+      {{ shopping_action(item, 'uncheck', 'Undo check-off') }}
+    {% else %}
+      {{ shopping_action(item, 'add', 'Add to shopping list') }}
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
 {% endif %}
 {% endblock %}

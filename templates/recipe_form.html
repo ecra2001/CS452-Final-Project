@@ -5,7 +5,7 @@
 <div class="ingredient-row">
   <label>Ingredient <input name="ingredient_name" list="ingredient-catalog" value="{{ ingredient.name | default('') }}"></label>
   <label>Quantity <input name="ingredient_quantity" type="number" min="0" step="any" value="{{ ingredient.quantity | default('') }}"></label>
-  <label>Unit <input name="ingredient_unit" value="{{ ingredient.unit | default('') }}"></label>
+  <label>Unit (optional) <input name="ingredient_unit" value="{{ ingredient.unit | default('', true) }}"></label>
   <button class="secondary" type="button" data-remove>Remove</button>
 </div>
 {% endmacro %}
@@ -31,10 +31,9 @@
     <label><input type="checkbox" name="is_favorite" value="1" {% if recipe.is_favorite %}checked{% endif %}> Favorite</label>
   </div>
   <h2>Ingredients</h2>
-  <p>Use the listed standard unit for an existing ingredient. For a new ingredient, enter the unit you’ll also use in the pantry.</p>
   <datalist id="ingredient-catalog">
     {% for ingredient in catalog %}
-    <option value="{{ ingredient.name }}" data-unit="{{ ingredient.standard_unit }}">{{ ingredient.standard_unit }}</option>
+    <option value="{{ ingredient.name }}"></option>
     {% endfor %}
   </datalist>
   <div id="ingredients">
@@ -50,7 +49,6 @@
 <script>
   const rows = document.querySelector("#ingredients");
   const rowTemplate = document.querySelector("#ingredient-row");
-  const catalog = Array.from(document.querySelectorAll("#ingredient-catalog option"));
 
   document.querySelector("#add-ingredient").addEventListener("click", () => {
     const row = rowTemplate.content.cloneNode(true);
@@ -65,13 +63,5 @@
     }
   });
 
-  rows.addEventListener("change", event => {
-    if (!event.target.matches("[name=ingredient_name]")) return;
-    const name = event.target.value.trim().toLowerCase();
-    const ingredient = catalog.find(option => option.value.toLowerCase() === name);
-    if (ingredient) {
-      event.target.closest(".ingredient-row").querySelector("[name=ingredient_unit]").value = ingredient.dataset.unit;
-    }
-  });
 </script>
 {% endblock %}
