@@ -66,7 +66,7 @@ The recipe–ingredient table stores the amount and optional unit for each recip
 
 ## Demo video
 
-[Watch the recorded project demo](demo.mp4).
+[Watch the recorded project demo (may need to download file)](demo.mp4).
 
 ## What I learned
 
