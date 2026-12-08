@@ -1,16 +1,75 @@
 {% extends "base.html" %}
+{% from "planned_amounts.html" import planned_amounts %}
 {% block title %}Review meal draft{% endblock %}
 {% block content %}
 <h1>Review meal draft</h1>
-<ul class="cards">
-  {% for meal in meals %}
-  <li>{{ meal.day }} · Dinner · {{ meal.name }} · {{ meal.servings }} servings</li>
-  {% endfor %}
-</ul>
-<form class="bar" method="post" action="{{ url_for('drafts.approve_draft') }}">
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+<form method="post" action="{{ url_for('drafts.approve_draft') }}">
   {% include "csrf_field.html" %}
   <input type="hidden" name="preview" value="{{ preview_id }}">
+  <p>Choose a dinner date to move a meal. If another draft meal is on that date, the two swap.</p>
+  <ul class="cards" id="draft-meals">
+    {% for meal in meals %}
+    <li>
+      <div class="bar heading">
+        <h2>{{ meal.name }}</h2>
+        <label>Dinner date
+          <select name="dinner_date" aria-label="Dinner date for {{ meal.name }}">
+            {% for day, label in date_options %}
+            <option value="{{ day }}"{% if day == meal.day %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <details>
+        <summary>Ingredients for {{ meal.servings }} servings</summary>
+        {% if meal.ingredients %}
+        <ul class="shopping-amounts" role="list">
+          {% for ingredient in meal.ingredients %}
+          <li>{{ "%.12g"|format(ingredient.quantity) }}{% if ingredient.unit %} {{ ingredient.unit }}{% endif %} {{ ingredient.name }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No ingredients saved for this recipe.</p>
+        {% endif %}
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  <p id="draft-date-status" role="status"></p>
   <button type="submit">Approve and add meals</button>
+</form>
+<form class="bar actions" method="post" action="{{ url_for('drafts.draft_meals', week=week) }}">
+  {% include "csrf_field.html" %}
+  <button class="secondary" type="submit">Generate another draft</button>
   <a href="{{ url_for('planning.planner', week=week) }}">Back to planner</a>
 </form>
+<h2>Shopping preview</h2>
+<p>Includes meals already scheduled this week and the dinners in this draft.</p>
+{% if to_buy %}
+<ul class="cards shopping-cards">
+  {% for item in to_buy %}
+  <li><strong>{{ item.name }}</strong>{{ planned_amounts(item) }}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Nothing to buy for this draft and the meals already scheduled.</p>
+{% endif %}
+<script>
+  const dateSelectors = Array.from(document.querySelectorAll("#draft-meals select"));
+  const status = document.querySelector("#draft-date-status");
+  const dates = new Map(dateSelectors.map(selector => [selector, selector.value]));
+  for (const selector of dateSelectors) {
+    selector.addEventListener("change", () => {
+      const oldDate = dates.get(selector);
+      const other = dateSelectors.find(item => item !== selector && dates.get(item) === selector.value);
+      if (other) {
+        other.value = oldDate;
+        dates.set(other, oldDate);
+      }
+      dates.set(selector, selector.value);
+      status.textContent = other ? "Dinner dates swapped." : "Dinner date updated.";
+    });
+  }
+</script>
 {% endblock %}

@@ -9,7 +9,7 @@
 <form method="post" action="{{ url_for('drafts.draft_meals', week=start.isoformat()) }}">
   {% include "csrf_field.html" %}
   <button class="secondary" type="submit">Generate AI draft</button>
-  <p>This sends a shortlist of recipe names, ingredients, and serving counts to OpenAI.</p>
+  <p>This sends a shortlist of recipe names, ingredients, serving counts, and whether the recipes appeared last week to OpenAI.</p>
 </form>
 {% endif %}
 {% for day, meals in days.items() %}

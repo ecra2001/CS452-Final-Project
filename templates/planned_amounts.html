@@ -1,0 +1,10 @@
+{% macro planned_amounts(item) %}
+<div>Planned:</div>
+<ul class="shopping-amounts" role="list">
+  {% for recipe_name, amount, unit in item.amounts %}
+  {% set quantity = "%.12g"|format(amount) %}
+  {% set unit_label = {'tsp': 'teaspoon', 'tbsp': 'tablespoon'}.get(unit|lower) if unit else none %}
+  <li>{{ recipe_name }} — {{ quantity }}{% if unit_label %} {{ unit_label }}{% if quantity != '1' %}s{% endif %}{% elif unit %} {{ unit }}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}

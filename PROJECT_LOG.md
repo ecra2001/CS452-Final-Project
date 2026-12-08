@@ -15,4 +15,7 @@ Add a row after each work session, update the total, and commit and push the cha
 |11/27 |Reorganizing Planner Layout | 2.0 |
 |11/28 |Added new visual features | 2.0 |
 |11/29 |Planning presentation and more | 4.0 |
-| **Total** | | **20** |
+|12/1 |Worked on AI button feature | 5.0 |
+|12/2 |Reworking AI feature | 3.0 |
+|12/7 |Final touches | 2.0 |
+| **Total** | | **30** |

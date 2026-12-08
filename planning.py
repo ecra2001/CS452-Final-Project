@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 from datetime import date, timedelta
@@ -102,18 +103,23 @@ def planner():
                            ai_enabled=bool(os.environ.get("OPENAI_API_KEY")), **week)
 
 
-@planning.get("/shopping-list")
-def shopping_list():
-    week = selected_week()
-    rows = get_db().execute(
-        """WITH weekly_needs AS (
+def shopping_items(db, week, draft_entries=()):
+    rows = db.execute(
+        """WITH planned_meals AS (
+               SELECT recipe_id, planned_date, servings
+               FROM meal_plan
+               WHERE planned_date BETWEEN :start AND :end
+               UNION ALL
+               SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'),
+                      json_extract(value, '$[2]')
+               FROM json_each(:draft_entries)
+           ), weekly_needs AS (
                SELECT ri.ingredient_id, ri.unit, r.recipe_id, r.name AS recipe_name,
                       MIN(m.planned_date) AS first_date,
                       SUM(ri.quantity * (CAST(m.servings AS REAL) / r.servings)) AS needed
-               FROM meal_plan m
+               FROM planned_meals m
                JOIN recipe r USING (recipe_id)
                JOIN recipe_ingredient ri USING (recipe_id)
-               WHERE m.planned_date BETWEEN :start AND :end
                GROUP BY ri.ingredient_id, r.recipe_id
            )
            SELECT i.ingredient_id, i.name, w.unit, w.needed, w.recipe_name,
@@ -128,7 +134,10 @@ def shopping_list():
            LEFT JOIN shopping_checked c ON c.ingredient_id = i.ingredient_id
                                         AND c.week_start = :start
            ORDER BY i.name COLLATE NOCASE, w.first_date, w.recipe_name COLLATE NOCASE, w.recipe_id""",
-        {"start": week["start"].isoformat(), "end": week["end"].isoformat()},
+        {
+            "start": week["start"].isoformat(), "end": week["end"].isoformat(),
+            "draft_entries": json.dumps(draft_entries),
+        },
     )
     items = {}
     for row in rows:
@@ -144,6 +153,13 @@ def shopping_list():
             in_pantry.append(item)
         else:
             to_buy.append(item)
+    return to_buy, in_pantry
+
+
+@planning.get("/shopping-list")
+def shopping_list():
+    week = selected_week()
+    to_buy, in_pantry = shopping_items(get_db(), week)
     return render_template("shopping_list.html", to_buy=to_buy, in_pantry=in_pantry,
                            week_page=".shopping_list", **week)
 

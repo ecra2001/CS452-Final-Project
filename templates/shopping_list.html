@@ -1,20 +1,11 @@
 {% extends "base.html" %}
+{% from "planned_amounts.html" import planned_amounts %}
 {% block title %}Shopping list{% endblock %}
 {% macro shopping_action(item, action, label) %}
 <form method="post" action="{{ url_for('planning.update_shopping_list', ingredient_id=item.ingredient_id, week=start.isoformat()) }}">
   {% include "csrf_field.html" %}
   <button class="secondary" type="submit" aria-label="{{ label }}: {{ item.name }}" name="action" value="{{ action }}">{{ label }}</button>
 </form>
-{% endmacro %}
-{% macro planned_amounts(item) %}
-<div>Planned:</div>
-<ul class="shopping-amounts" role="list">
-  {% for recipe_name, amount, unit in item.amounts %}
-  {% set quantity = "%.12g"|format(amount) %}
-  {% set unit_label = {'tsp': 'teaspoon', 'tbsp': 'tablespoon'}.get(unit|lower) if unit else none %}
-  <li>{{ recipe_name }} — {{ quantity }}{% if unit_label %} {{ unit_label }}{% if quantity != '1' %}s{% endif %}{% elif unit %} {{ unit }}{% endif %}</li>
-  {% endfor %}
-</ul>
 {% endmacro %}
 {% block content %}
 <h1>Shopping list</h1>

@@ -34,7 +34,11 @@ value if sessions should survive server restarts.
 Set `OPENAI_API_KEY` in your shell before starting Flask to enable **Generate
 AI draft** in the weekly planner. The draft uses the OpenAI Responses API.
 You can set `MEAL_PLANNER_AI_MODEL` to override the default `gpt-4o-mini`.
-Generating a draft sends up to 20 saved recipe names, IDs, ingredient names,
-and serving counts to OpenAI. It suggests up to three dinners on open dates
-in the selected week. Review the suggestions and select **Approve and add
-meals** to save them.
+Generating a draft sends recipe names, IDs, ingredient names, serving counts,
+and whether shortlisted recipes appeared in the previous week to OpenAI.
+The planner fills open dinner dates with distinct saved recipes, prioritizing
+recipes absent from the previous week and considering shared ingredients.
+Select **Generate another draft** for a different set when one is available.
+When OpenAI returns a rate or quota limit, the planner uses its local ranking
+and labels the preview accordingly. Select **Approve and add meals** to save
+the preview.
